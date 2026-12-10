@@ -51,6 +51,18 @@ jobs:
               for tag in re.findall(r"<img\b[^>]*>", html, re.I | re.S):
                   alt = re.search(r'\balt="([^"]*)"', tag, re.I)
                   assert alt and alt.group(1).strip(), f"{name}: image missing meaningful alt text: {tag[:100]}"
+              for href in re.findall(r"""href=["']([^"']+)["']""", html, re.I):
+                  if href.startswith(("http://", "https://", "#", "mailto:", "tel:", "javascript:")):
+                      continue
+                  local = href.split("#", 1)[0]
+                  if not local:
+                      continue
+                  target = (path.parent / local).resolve()
+                  assert target.exists(), f"{name}: broken local link {href}"
+              for tag in re.findall(r"<a\b[^>]*>", html, re.I | re.S):
+                  if 'target="_blank"' in tag:
+                      rel = re.search(r'\brel="([^"]*)"', tag, re.I)
+                      assert rel and "noopener" in rel.group(1), f"{name}: target=_blank missing rel=noopener"
               blocks = re.findall(r'<script type=["\']application/ld\+json["\']>(.*?)</script>', html, re.S)
               assert blocks, f"{name}: missing JSON-LD"
               for block in blocks:
