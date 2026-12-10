@@ -39,8 +39,12 @@ jobs:
               assert path.is_file(), f"Missing page: {name}"
               html = path.read_text(encoding="utf-8")
               assert len(re.findall(r"<h1\b", html, re.I)) == 1, f"{name}: expected one h1"
-              assert re.search(r"<title>[^<]{10,}?</title>", html, re.I), f"{name}: missing title"
-              assert re.search(r'<meta name="description" content="[^"]{50,}"', html), f"{name}: weak/missing description"
+              title = re.search(r"<title>([^<]+)</title>", html, re.I)
+              description = re.search(r'<meta name="description" content="([^"]+)"', html)
+              assert title and 10 <= len(title.group(1)) <= 65, f"{name}: title missing or outside 10–65 characters"
+              assert description and 50 <= len(description.group(1)) <= 160, f"{name}: description missing or outside 50–160 characters"
+              assert 'property="og:locale" content="en_IN"' in html, f"{name}: missing India locale metadata"
+              assert 'name="twitter:creator" content="@SHAliMoosavi"' in html, f"{name}: missing creator metadata"
               assert f'<link rel="canonical" href="{base if name == "index.html" else base + "about.html"}">' in html
               assert f'<meta property="og:image" content="{base}assets/img/og/home.png">' in html
               assert f'<meta name="twitter:image" content="{base}assets/img/og/home.png">' in html
