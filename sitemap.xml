@@ -1,7 +1,45 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://shalimoosavi.github.io/moosavi/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
-  <url><loc>https://shalimoosavi.github.io/moosavi/about.html</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://shalimoosavi.github.io/moosavi/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://shalimoosavi.github.io/moosavi/assets/img/og/home.png</image:loc>
+      <image:title>Syed Ali Hasan Moosavi — Moosavi Lab social preview</image:title>
+      <image:caption>Primary 1200 by 630 social preview image.</image:caption>
+    </image:image>
+    <!-- Secondary fallback asset only; page metadata intentionally points to home.png. -->
+    <image:image>
+      <image:loc>https://shalimoosavi.github.io/moosavi/assets/img/og/home.jpg</image:loc>
+      <image:title>Moosavi Lab social preview fallback</image:title>
+      <image:caption>Fallback social preview image asset.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://shalimoosavi.github.io/moosavi/assets/img/founder/syed-ali-hasan-moosavi-founder.webp</image:loc>
+      <image:title>Syed Ali Hasan Moosavi</image:title>
+      <image:caption>Founder and Managing Director of SAYANJALI NEXUS PRIVATE LIMITED.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://shalimoosavi.github.io/moosavi/assets/img/brand/sayanjali-nexus-logo-600-white.png</image:loc>
+      <image:title>SAYANJALI NEXUS PRIVATE LIMITED logo</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://shalimoosavi.github.io/moosavi/about.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://shalimoosavi.github.io/moosavi/assets/img/founder/syed-ali-hasan-moosavi-founder-4x3.webp</image:loc>
+      <image:title>Syed Ali Hasan Moosavi founder portrait</image:title>
+      <image:caption>Founder story portrait.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://shalimoosavi.github.io/moosavi/assets/img/brand/sayanjali-nexus-logo-600-white.png</image:loc>
+      <image:title>SAYANJALI NEXUS PRIVATE LIMITED logo</image:title>
+    </image:image>
+  </url>
   <url><loc>https://shalimoosavi.github.io/moosavi/projects/ai-arena.html</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://shalimoosavi.github.io/moosavi/projects/devxchange.html</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://shalimoosavi.github.io/moosavi/projects/logistics-fabric.html</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
