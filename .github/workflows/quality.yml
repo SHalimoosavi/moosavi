@@ -1,0 +1,123 @@
+name: Portfolio quality checks
+
+on:
+  pull_request:
+    branches: ["main"]
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: SEO, schema, assets and accessibility checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate portfolio metadata and assets
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from urllib.parse import urlparse
+          import json
+          import re
+          import struct
+          import xml.etree.ElementTree as ET
+
+          root = Path(".")
+          base = "https://shalimoosavi.github.io/moosavi/"
+          pages = {
+              "index.html": root / "index.html",
+              "about.html": root / "about.html",
+          }
+
+          for name, path in pages.items():
+              assert path.is_file(), f"Missing page: {name}"
+              html = path.read_text(encoding="utf-8")
+              assert len(re.findall(r"<h1\\b", html, re.I)) == 1, f"{name}: expected one h1"
+              assert re.search(r"<title>[^<]{10,}?</title>", html, re.I), f"{name}: missing title"
+              assert re.search(r'<meta name="description" content="[^"]{50,}"', html), f"{name}: weak/missing description"
+              assert f'<link rel="canonical" href="{base if name == "index.html" else base + "about.html"}">' in html
+              assert f'<meta property="og:image" content="{base}assets/img/og/home.png">' in html
+              assert f'<meta name="twitter:image" content="{base}assets/img/og/home.png">' in html
+              assert "home.jpg" not in html, f"{name}: fallback JPG must not be used in social metadata"
+              assert 'rel="manifest" href="site.webmanifest"' in html
+              assert 'assets/img/brand/favicon-32.png' in html
+              assert 'assets/img/brand/apple-touch-icon.png' in html
+              for tag in re.findall(r"<img\\b[^>]*>", html, re.I | re.S):
+                  alt = re.search(r'\\balt="([^"]*)"', tag, re.I)
+                  assert alt and alt.group(1).strip(), f"{name}: image missing meaningful alt text: {tag[:100]}"
+              blocks = re.findall(r'<script type=["\\']application/ld\\+json["\\']>(.*?)</script>', html, re.S)
+              assert blocks, f"{name}: missing JSON-LD"
+              for block in blocks:
+                  json.loads(block)
+
+          png = root / "assets/img/og/home.png"
+          jpg = root / "assets/img/og/home.jpg"
+          assert png.is_file() and png.stat().st_size > 400_000, "OG PNG missing or not larger than 400 KB"
+          assert jpg.is_file(), "OG JPG fallback missing"
+          data = png.read_bytes()
+          assert data[:8] == b"\\x89PNG\\r\\n\\x1a\\n", "OG PNG signature invalid"
+          width, height = struct.unpack(">II", data[16:24])
+          assert (width, height) == (1200, 630), f"OG PNG dimensions are {width}x{height}, expected 1200x630"
+
+          manifest = json.loads((root / "site.webmanifest").read_text(encoding="utf-8"))
+          assert manifest["name"] == "Syed Ali Hasan Moosavi — Moosavi Lab"
+          assert manifest["short_name"] == "Moosavi Lab"
+          assert manifest["theme_color"] == "#060807"
+          assert manifest["background_color"] == "#060807"
+          assert manifest["display"] == "browser"
+          assert manifest["icons"] == [
+              {"src": "assets/img/brand/icon-192.png", "sizes": "192x192", "type": "image/png"},
+              {"src": "assets/img/brand/icon-512.png", "sizes": "512x512", "type": "image/png"},
+          ]
+          for icon in manifest["icons"]:
+              assert (root / icon["src"]).is_file(), f"Missing manifest icon: {icon['src']}"
+
+          for asset in [
+              "assets/img/founder/syed-ali-hasan-moosavi-founder.webp",
+              "assets/img/founder/syed-ali-hasan-moosavi-founder.jpg",
+              "assets/img/founder/syed-ali-hasan-moosavi-founder-400.webp",
+              "assets/img/founder/syed-ali-hasan-moosavi-founder-400.jpg",
+              "assets/img/brand/sayanjali-nexus-logo-600-white.png",
+              "assets/img/brand/favicon.ico",
+              "assets/img/brand/favicon-32.png",
+              "assets/img/brand/apple-touch-icon.png",
+          ]:
+              assert (root / asset).is_file(), f"Missing referenced asset: {asset}"
+
+          for name, path in pages.items():
+              html = path.read_text(encoding="utf-8")
+              graphs = [json.loads(x) for x in re.findall(r'<script type=["\\']application/ld\\+json["\\']>(.*?)</script>', html, re.S)]
+              nodes = [node for graph in graphs for node in graph.get("@graph", [])]
+              assert any(node.get("@type") == "Person" and node.get("@id") == base + "#person" for node in nodes), f"{name}: canonical Person entity missing"
+              assert any(node.get("@type") == "Organization" and node.get("@id") == base + "#org" for node in nodes), f"{name}: canonical Organization entity missing"
+              if name == "index.html":
+                  assert any(node.get("@type") == "FAQPage" for node in nodes), "Homepage FAQPage schema missing"
+                  assert any(node.get("@type") == "ProfilePage" for node in nodes), "Homepage ProfilePage schema missing"
+              else:
+                  assert any(node.get("@type") == "AboutPage" for node in nodes), "AboutPage schema missing"
+
+          sitemap = ET.parse(root / "sitemap.xml").getroot()
+          ns = {
+              "sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
+              "image": "http://www.google.com/schemas/sitemap-image/1.1",
+          }
+          image_locs = [node.text for node in sitemap.findall(".//image:loc", ns)]
+          assert base + "assets/img/og/home.png" in image_locs, "Primary OG image missing from image sitemap"
+          assert base + "assets/img/og/home.jpg" in image_locs, "JPG fallback missing from image sitemap"
+          assert all("home.jpg" not in str(path.read_text(encoding="utf-8")) for path in pages.values()), "JPG fallback leaked into page metadata"
+          for loc in image_locs:
+              parsed = urlparse(loc)
+              assert parsed.netloc == "shalimoosavi.github.io" and parsed.path.startswith("/moosavi/")
+              local = root / parsed.path.removeprefix("/moosavi/")
+              assert local.is_file(), f"Image sitemap references missing file: {loc}"
+
+          robots = (root / "robots.txt").read_text(encoding="utf-8")
+          assert "Sitemap: " + base + "sitemap.xml" in robots
+          print(f"Quality checks passed: {len(pages)} pages, {len(image_locs)} image sitemap entries, OG PNG {len(data):,} bytes ({width}x{height}).")
+          PY
