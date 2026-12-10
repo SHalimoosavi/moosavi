@@ -38,7 +38,7 @@ jobs:
           for name, path in pages.items():
               assert path.is_file(), f"Missing page: {name}"
               html = path.read_text(encoding="utf-8")
-              assert len(re.findall(r"<h1\\b", html, re.I)) == 1, f"{name}: expected one h1"
+              assert len(re.findall(r"<h1\b", html, re.I)) == 1, f"{name}: expected one h1"
               assert re.search(r"<title>[^<]{10,}?</title>", html, re.I), f"{name}: missing title"
               assert re.search(r'<meta name="description" content="[^"]{50,}"', html), f"{name}: weak/missing description"
               assert f'<link rel="canonical" href="{base if name == "index.html" else base + "about.html"}">' in html
@@ -48,10 +48,10 @@ jobs:
               assert 'rel="manifest" href="site.webmanifest"' in html
               assert 'assets/img/brand/favicon-32.png' in html
               assert 'assets/img/brand/apple-touch-icon.png' in html
-              for tag in re.findall(r"<img\\b[^>]*>", html, re.I | re.S):
-                  alt = re.search(r'\\balt="([^"]*)"', tag, re.I)
+              for tag in re.findall(r"<img\b[^>]*>", html, re.I | re.S):
+                  alt = re.search(r'\balt="([^"]*)"', tag, re.I)
                   assert alt and alt.group(1).strip(), f"{name}: image missing meaningful alt text: {tag[:100]}"
-              blocks = re.findall(r'<script type=["\\']application/ld\\+json["\\']>(.*?)</script>', html, re.S)
+              blocks = re.findall(r'<script type=["\']application/ld\+json["\']>(.*?)</script>', html, re.S)
               assert blocks, f"{name}: missing JSON-LD"
               for block in blocks:
                   json.loads(block)
@@ -61,7 +61,7 @@ jobs:
           assert png.is_file() and png.stat().st_size > 400_000, "OG PNG missing or not larger than 400 KB"
           assert jpg.is_file(), "OG JPG fallback missing"
           data = png.read_bytes()
-          assert data[:8] == b"\\x89PNG\\r\\n\\x1a\\n", "OG PNG signature invalid"
+          assert data[:8] == b"\x89PNG\r\n\x1a\n", "OG PNG signature invalid"
           width, height = struct.unpack(">II", data[16:24])
           assert (width, height) == (1200, 630), f"OG PNG dimensions are {width}x{height}, expected 1200x630"
 
@@ -92,7 +92,7 @@ jobs:
 
           for name, path in pages.items():
               html = path.read_text(encoding="utf-8")
-              graphs = [json.loads(x) for x in re.findall(r'<script type=["\\']application/ld\\+json["\\']>(.*?)</script>', html, re.S)]
+              graphs = [json.loads(x) for x in re.findall(r'<script type=["\']application/ld\+json["\']>(.*?)</script>', html, re.S)]
               nodes = [node for graph in graphs for node in graph.get("@graph", [])]
               assert any(node.get("@type") == "Person" and node.get("@id") == base + "#person" for node in nodes), f"{name}: canonical Person entity missing"
               assert any(node.get("@type") == "Organization" and node.get("@id") == base + "#org" for node in nodes), f"{name}: canonical Organization entity missing"
