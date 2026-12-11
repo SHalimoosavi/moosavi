@@ -1,9 +1,7 @@
 # NEEDS_INPUT
 
-This Phase 1 update deliberately uses only facts and contact channels already published on the site.
+The public contact email is confirmed and approved for publication.
 
-The Phase 2 service pages use the supplied public email and the existing project evidence. Additional proof is still needed before publishing client-specific case studies or quantified outcomes:
-
-- **Public contact email:** `shalimoosavi@gmail.com` is confirmed and approved for publication. Contact wording: Email shalimoosavi@gmail.com, or connect on GitHub or LinkedIn. No phone number, pricing, delivery timeline or availability promise is asserted.
-- **Client or customer names:** None are stated as client references on the current portfolio. Supply names and permission to publish before adding any.
-- **Documented outcomes:** Supply verifiable project outcomes, measurements, deployment status or delivery examples with evidence and permission to publish. No outcomes will be inferred from project existence or roadmap text.
+- **Public contact email:** `shalimoosavi@gmail.com`.
+- **Approved contact wording:** Email shalimoosavi@gmail.com, or connect on GitHub or LinkedIn.
+- **Pending owner input for this Phase 3 scope:** Nothing pending. All project descriptions and status labels are taken from the existing project pages and public repository references. No client-specific details, testimonials, commercial outcomes, prices, rates, availability, awards or unverified deployment claims have been added.

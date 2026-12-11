@@ -17,11 +17,16 @@ Moosavi Lab is the public engineering portfolio of Syed Ali Hasan Moosavi, Found
 - [Blockchain development in Hyderabad](https://shalimoosavi.github.io/moosavi/services/blockchain-developer-hyderabad.html)
 - [Website development in Hyderabad](https://shalimoosavi.github.io/moosavi/services/website-development-hyderabad.html)
 - [AI engineering in Hyderabad](https://shalimoosavi.github.io/moosavi/services/ai-engineer-hyderabad.html)
+- [Agentic AI development in Hyderabad](https://shalimoosavi.github.io/moosavi/services/agentic-ai-developer-hyderabad.html)
+- [Product engineering in Hyderabad](https://shalimoosavi.github.io/moosavi/services/product-engineer-hyderabad.html)
+- [MVP development in Hyderabad](https://shalimoosavi.github.io/moosavi/services/mvp-development-hyderabad.html)
+- [Software engineering in Hyderabad](https://shalimoosavi.github.io/moosavi/services/software-engineer-hyderabad.html)
 
 ## Key pages
 - [Portfolio homepage](https://shalimoosavi.github.io/moosavi/)
 - [Founder story](https://shalimoosavi.github.io/moosavi/about.html)
 - [Founder facts](https://shalimoosavi.github.io/moosavi/about/facts.html)
+- [Curated engineering work index](https://shalimoosavi.github.io/moosavi/work/index.html)
 - [Selected work section](https://shalimoosavi.github.io/moosavi/#work)
 - [Public GitHub repositories](https://github.com/SHalimoosavi)
 
