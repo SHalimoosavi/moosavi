@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   validate:
@@ -19,13 +19,50 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Generate service pages and site navigation
-        run: python3 scripts/build_services.py
+      - name: Materialize Phase 2 pages as tracked HTML (one-time)
+        if: github.ref == 'refs/heads/feat/services-phase-2' && github.event_name == 'push'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/build_services.py
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          # Remove the generator invocation from both workflows.
+          pages = Path(".github/workflows/pages.yml")
+          page_text = pages.read_text(encoding="utf-8")
+          page_text = re.sub(r"      - name: Generate service pages and site navigation\n        run: python3 scripts/build_services\.py\n", "", page_text)
+          page_text = re.sub(r'          lastmod="\$\(git log -1 --format=%cs -- scripts/build_services\.py\)"\n          python3 scripts/build_sitemap\.py --uncommitted-lastmod "\$lastmod"', "          python3 scripts/build_sitemap.py", page_text)
+          pages.write_text(page_text, encoding="utf-8")
+
+          quality = Path(".github/workflows/quality.yml")
+          quality_text = quality.read_text(encoding="utf-8")
+          quality_text = re.sub(r"      - name: Generate service pages and site navigation\n        run: python3 scripts/build_services\.py\n", "", quality_text)
+          quality_text = re.sub(r'          lastmod="\$\(git log -1 --format=%cs -- scripts/build_services\.py\)"\n          python3 scripts/build_sitemap\.py --uncommitted-lastmod "\$lastmod"', "          python3 scripts/build_sitemap.py", quality_text)
+          start = quality_text.index("      - name: Materialize Phase 2 pages as tracked HTML (one-time)")
+          end = quality_text.index("      - name: Generate sitemap from full Git history and verify committed output", start)
+          quality_text = quality_text[:start] + quality_text[end:]
+          quality.write_text(quality_text, encoding="utf-8")
+
+          Path("scripts/build_services.py").unlink()
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C feat/services-phase-2
+          git add -A
+          git commit -m "Materialize service pages as tracked HTML"
+          git push origin HEAD:feat/services-phase-2
+          python3 scripts/build_sitemap.py
+          git add sitemap.xml
+          if ! git diff --cached --quiet; then
+            git commit -m "Regenerate sitemap from committed service page history"
+            git push origin HEAD:feat/services-phase-2
+          fi
       - name: Generate sitemap from full Git history and verify committed output
         shell: bash
         run: |
-          lastmod="$(git log -1 --format=%cs -- scripts/build_services.py)"
-          python3 scripts/build_sitemap.py --uncommitted-lastmod "$lastmod"
+          python3 scripts/build_sitemap.py
           cat sitemap.xml
           git diff --exit-code -- sitemap.xml
       - name: Validate every HTML page, metadata and assets
@@ -163,6 +200,65 @@ jobs:
               "assets/img/brand/apple-touch-icon.png",
           ]:
               assert (root / asset).is_file(), f"Missing referenced asset: {asset}"
+
+          # Service-page-specific content, metadata and structured-data requirements.
+          service_paths = {
+              "services/full-stack-developer-hyderabad.html": "full-stack-architecture",
+              "services/blockchain-developer-hyderabad.html": "blockchain-protocol",
+              "services/website-development-hyderabad.html": "website-content-system",
+              "services/ai-engineer-hyderabad.html": "ai-engineering-systems",
+          }
+          for rel, layout in service_paths.items():
+              page = root / rel
+              assert page.is_file(), f"Missing tracked service page: {rel}"
+              content = page.read_text(encoding="utf-8")
+              visible = re.sub(r"<script\b.*?</script>|<style\b.*?</style>", " ", content, flags=re.I | re.S)
+              visible = re.sub(r"<[^>]+>", " ", visible)
+              visible = re.sub(r"\s+", " ", visible)
+              words = re.findall(r"\b[\w’'-]+\b", visible)
+              assert len(words) >= 600, f"{rel}: only {len(words)} visible words (minimum 600)"
+              assert f'data-service-layout="{layout}"' in content, f"{rel}: missing distinct layout marker"
+              assert content.count('class="service-content"') == 1
+              assert 'property="og:image" content="' + base + 'assets/img/og/home.png"' in content
+              assert 'name="twitter:image" content="' + base + 'assets/img/og/home.png"' in content
+              title = re.search(r"<title>(.*?)</title>", content, re.I | re.S)
+              description = re.search(r'<meta\s+name=["\']description["\']\s+content=["\']([^"\']*)["\']', content, re.I)
+              canonical = re.search(r'<link\s+rel=["\']canonical["\']\s+href=["\']([^"\']+)["\']', content, re.I)
+              assert title and len(title.group(1).strip()) < 60, f"{rel}: title must be under 60 characters"
+              assert description and len(description.group(1).strip()) < 155, f"{rel}: description must be under 155 characters"
+              assert canonical and canonical.group(1) == base + rel, f"{rel}: canonical mismatch"
+              graphs = [json.loads(block) for block in re.findall(r'<script\b[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', content, re.I | re.S)]
+              service_nodes = [node for node in graphs if node.get("@type") == "Service"]
+              breadcrumb_nodes = [node for node in graphs if node.get("@type") == "BreadcrumbList"]
+              faq_nodes = [node for node in graphs if node.get("@type") == "FAQPage"]
+              assert len(service_nodes) == len(breadcrumb_nodes) == len(faq_nodes) == 1, f"{rel}: Service, BreadcrumbList and FAQPage are required"
+              provider = service_nodes[0].get("provider", [])
+              assert {item.get("@id") for item in provider} == {base + "#person", base + "#org"}, f"{rel}: provider IDs mismatch"
+              area = service_nodes[0].get("areaServed", [])
+              area_names = {item.get("name") for item in area}
+              assert {"Hyderabad", "Telangana", "India"} <= area_names, f"{rel}: areaServed incomplete"
+              crumb_names = [item.get("name") for item in breadcrumb_nodes[0].get("itemListElement", [])]
+              assert crumb_names == ["Home", "Services", service_nodes[0]["name"]], f"{rel}: breadcrumb order mismatch"
+              faq_items = faq_nodes[0].get("mainEntity", [])
+              assert len(faq_items) == 5, f"{rel}: expected five FAQ entries"
+              visible_questions = re.findall(r"<summary>(.*?)</summary>", content, re.I | re.S)
+              visible_questions = [re.sub(r"<[^>]+>", "", item).strip() for item in visible_questions]
+              schema_questions = [item.get("name") for item in faq_items]
+              assert visible_questions == schema_questions, f"{rel}: visible FAQs do not match FAQPage schema"
+              assert "Hyderabad" in content and "Telangana" in content and "India" in content, f"{rel}: location context missing"
+              assert 'href="mailto:shalimoosavi@gmail.com"' in content, f"{rel}: public email CTA missing"
+          layouts = [service_paths[p] for p in service_paths]
+          assert len(set(layouts)) == 4, "Service page structures must have distinct layout markers"
+          home = (root / "index.html").read_text(encoding="utf-8")
+          assert 'id="services"' in home, "Homepage Services section missing"
+          assert 'href="services/"' in home, "Homepage Services overview link missing"
+          for page in html_pages:
+              content = page.read_text(encoding="utf-8")
+              rel = page.relative_to(root).as_posix()
+              nav = re.search(r"<nav\b[^>]*id=['\"]site-navigation['\"][^>]*>(.*?)</nav>", content, re.I | re.S)
+              footer = re.search(r"<footer\b.*?</footer>", content, re.I | re.S)
+              assert nav and re.search(r"<a\b[^>]*>\s*Services\s*</a>", nav.group(1), re.I | re.S), f"{rel}: Services primary navigation link missing"
+              assert footer and re.search(r"<a\b[^>]*>\s*Services\s*</a>", footer.group(0), re.I | re.S), f"{rel}: Services footer link missing"
 
           sitemap_root = ET.parse(root / "sitemap.xml").getroot()
           ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9", "image": "http://www.google.com/schemas/sitemap-image/1.1"}
