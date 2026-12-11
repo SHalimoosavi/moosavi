@@ -20,28 +20,25 @@ jobs:
         with:
           fetch-depth: 0
       - name: Materialize Phase 2 pages as tracked HTML (one-time)
-        if: github.ref == 'refs/heads/feat/services-phase-2' && github.event_name == 'push'
+        if: github.ref == 'refs/heads/feat/services-phase-2' && github.event_name == 'push' && hashFiles('scripts/build_services.py') != ''
         shell: bash
         run: |
           set -euo pipefail
           python3 scripts/build_services.py
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          # Remove the generator invocation from both workflows.
-          pages = Path(".github/workflows/pages.yml")
-          page_text = pages.read_text(encoding="utf-8")
-          page_text = re.sub(r"      - name: Generate service pages and site navigation\n        run: python3 scripts/build_services\.py\n", "", page_text)
-          page_text = re.sub(r'          lastmod="\$\(git log -1 --format=%cs -- scripts/build_services\.py\)"\n          python3 scripts/build_sitemap\.py --uncommitted-lastmod "\$lastmod"', "          python3 scripts/build_sitemap.py", page_text)
-          pages.write_text(page_text, encoding="utf-8")
-
-          quality = Path(".github/workflows/quality.yml")
-          quality_text = quality.read_text(encoding="utf-8")
-          quality_text = re.sub(r"      - name: Generate service pages and site navigation\n        run: python3 scripts/build_services\.py\n", "", quality_text)
-          quality_text = re.sub(r'          lastmod="\$\(git log -1 --format=%cs -- scripts/build_services\.py\)"\n          python3 scripts/build_sitemap\.py --uncommitted-lastmod "\$lastmod"', "          python3 scripts/build_sitemap.py", quality_text)
-          start = quality_text.index("      - name: Materialize Phase 2 pages as tracked HTML (one-time)")
-          end = quality_text.index("      - name: Generate sitemap from full Git history and verify committed output", start)
+          rm scripts/build_services.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C feat/services-phase-2
+          git add -A
+          git commit -m "Materialize service pages as tracked HTML"
+          git push origin HEAD:feat/services-phase-2
+          python3 scripts/build_sitemap.py
+          git add sitemap.xml
+          if ! git diff --cached --quiet; then
+            git commit -m "Regenerate sitemap from committed service page history"
+            git push origin HEAD:feat/services-phase-2
+          fi
+      - name: Generate sitemap from full Git history and verify committed output", start)
           quality_text = quality_text[:start] + quality_text[end:]
           quality.write_text(quality_text, encoding="utf-8")
 
