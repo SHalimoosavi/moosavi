@@ -129,7 +129,7 @@ SERVICES = [
 
 def page_shell(service: dict) -> str:
     slug = service["slug"]
-    canonical = BASE + "services/index.html" + slug
+    canonical = BASE + "services/" + slug
     title = service["title"]
     desc = service["description"]
     faqs = service["faqs"]
@@ -257,7 +257,7 @@ def page_shell(service: dict) -> str:
     return content
 
 def services_index() -> str:
-    canonical = BASE + "services/"
+    canonical = BASE + "services/index.html"
     cards = "".join(f"<article class='card'><p class='kicker'>SERVICE / 0{i}</p><h2><a href='{s['slug']}'>{html.escape(s['name'])}</a></h2><p>{html.escape(s['description'])}</p><a href='{s['slug']}'>Explore this service ↗</a></article>" for i,s in enumerate(SERVICES,1))
     return f"""<!doctype html>
 <html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
