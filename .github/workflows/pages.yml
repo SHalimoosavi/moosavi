@@ -19,6 +19,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Generate sitemap from committed HTML history
+        run: python3 scripts/build_sitemap.py
       - name: Validate static site
         shell: bash
         run: |

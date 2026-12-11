@@ -1,0 +1,40 @@
+# Moosavi Lab
+
+Moosavi Lab is the public engineering portfolio of Syed Ali Hasan Moosavi, Founder & Managing Director of SAYANJALI NEXUS PRIVATE LIMITED. The portfolio is hosted on GitHub Pages at https://shalimoosavi.github.io/moosavi/.
+
+## Site facts
+- Person: Syed Ali Hasan Moosavi.
+- Role: Founder & Managing Director, SAYANJALI NEXUS PRIVATE LIMITED.
+- Location stated on the site: Hyderabad, Telangana, India.
+- Engineering areas described on the site: AI systems, LLM infrastructure, SaaS products, blockchain software, OSINT tools, automation, open-source developer tools, and mobile/edge computing experiments.
+- Technologies evidenced across public project pages include Python, C++17, TypeScript, FastAPI, Next.js, SQLAlchemy, llama.cpp, GGUF, CMake, ARM64, proof-of-work and ECDSA. Stacks differ by project.
+- Public profiles: [GitHub](https://github.com/SHalimoosavi), [LinkedIn](https://www.linkedin.com/in/syed-ali-hasan-moosavi/), [X](https://x.com/SHAliMoosavi).
+- Company site: https://www.sayanjalinexus.com/
+
+## Key pages
+- [Portfolio homepage](https://shalimoosavi.github.io/moosavi/)
+- [Founder story](https://shalimoosavi.github.io/moosavi/about.html)
+- [Founder facts](https://shalimoosavi.github.io/moosavi/about/facts.html)
+- [Selected work section](https://shalimoosavi.github.io/moosavi/#work)
+- [Public GitHub repositories](https://github.com/SHalimoosavi)
+
+## Project pages
+- [ai-arena project page](https://shalimoosavi.github.io/moosavi/projects/ai-arena.html)
+- [devxchange project page](https://shalimoosavi.github.io/moosavi/projects/devxchange.html)
+- [logistics-fabric project page](https://shalimoosavi.github.io/moosavi/projects/logistics-fabric.html)
+- [mobile-lab project page](https://shalimoosavi.github.io/moosavi/projects/mobile-lab.html)
+- [nexus-sentinel-audit project page](https://shalimoosavi.github.io/moosavi/projects/nexus-sentinel-audit.html)
+- [nexusintel-ai project page](https://shalimoosavi.github.io/moosavi/projects/nexusintel-ai.html)
+- [nexusrank-ai project page](https://shalimoosavi.github.io/moosavi/projects/nexusrank-ai.html)
+- [opentrade project page](https://shalimoosavi.github.io/moosavi/projects/opentrade.html)
+- [quickstock project page](https://shalimoosavi.github.io/moosavi/projects/quickstock.html)
+- [sayanjali-blockchain project page](https://shalimoosavi.github.io/moosavi/projects/sayanjali-blockchain.html)
+- [sayanjali-osint project page](https://shalimoosavi.github.io/moosavi/projects/sayanjali-osint.html)
+- [scholar-ai project page](https://shalimoosavi.github.io/moosavi/projects/scholar-ai.html)
+- [syj-ai project page](https://shalimoosavi.github.io/moosavi/projects/syj-ai.html)
+- [syj-edgemind project page](https://shalimoosavi.github.io/moosavi/projects/syj-edgemind.html)
+- [syj-llm project page](https://shalimoosavi.github.io/moosavi/projects/syj-llm.html)
+- [syj-mine project page](https://shalimoosavi.github.io/moosavi/projects/syj-mine.html)
+
+## Evidence policy
+Project pages link to public repositories where available and describe documented implementation boundaries. Do not infer customers, testimonials, ratings, commercial outcomes, delivery guarantees, prices or unlisted contact details from this site. The portfolio does not claim that experimental or research work is production deployment.
