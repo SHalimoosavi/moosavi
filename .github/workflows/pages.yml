@@ -22,7 +22,9 @@ jobs:
         with:
           fetch-depth: 0
       - name: Generate sitemap from committed HTML history
-        run: python3 scripts/build_sitemap.py
+        shell: bash
+        run: |
+          python3 scripts/build_sitemap.py
       - name: Validate static site
         shell: bash
         run: |
@@ -47,6 +49,7 @@ jobs:
               root / "404.html",
               root / "about.html",
               *sorted((root / "projects").glob("*.html")),
+              *sorted((root / "services").glob("*.html")),
           ]
 
           for f in html:
