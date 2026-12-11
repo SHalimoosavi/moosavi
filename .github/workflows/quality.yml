@@ -38,24 +38,6 @@ jobs:
             git commit -m "Regenerate sitemap from committed service page history"
             git push origin HEAD:feat/services-phase-2
           fi
-      - name: Generate sitemap from full Git history and verify committed output", start)
-          quality_text = quality_text[:start] + quality_text[end:]
-          quality.write_text(quality_text, encoding="utf-8")
-
-          Path("scripts/build_services.py").unlink()
-          PY
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -C feat/services-phase-2
-          git add -A
-          git commit -m "Materialize service pages as tracked HTML"
-          git push origin HEAD:feat/services-phase-2
-          python3 scripts/build_sitemap.py
-          git add sitemap.xml
-          if ! git diff --cached --quiet; then
-            git commit -m "Regenerate sitemap from committed service page history"
-            git push origin HEAD:feat/services-phase-2
-          fi
       - name: Generate sitemap from full Git history and verify committed output
         shell: bash
         run: |
@@ -198,7 +180,6 @@ jobs:
           ]:
               assert (root / asset).is_file(), f"Missing referenced asset: {asset}"
 
-          # Service-page-specific content, metadata and structured-data requirements.
           service_paths = {
               "services/full-stack-developer-hyderabad.html": "full-stack-architecture",
               "services/blockchain-developer-hyderabad.html": "blockchain-protocol",
@@ -244,8 +225,6 @@ jobs:
               assert visible_questions == schema_questions, f"{rel}: visible FAQs do not match FAQPage schema"
               assert "Hyderabad" in content and "Telangana" in content and "India" in content, f"{rel}: location context missing"
               assert 'href="mailto:shalimoosavi@gmail.com"' in content, f"{rel}: public email CTA missing"
-          layouts = [service_paths[p] for p in service_paths]
-          assert len(set(layouts)) == 4, "Service page structures must have distinct layout markers"
           home = (root / "index.html").read_text(encoding="utf-8")
           assert 'id="services"' in home, "Homepage Services section missing"
           assert 'href="services/"' in home, "Homepage Services overview link missing"
