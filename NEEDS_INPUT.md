@@ -4,6 +4,6 @@ This Phase 1 update deliberately uses only facts and contact channels already pu
 
 The Phase 2 service pages use the supplied public email and the existing project evidence. Additional proof is still needed before publishing client-specific case studies or quantified outcomes:
 
-- **Public contact email:** `shalimoosavi@gmail.com` is supplied for the Phase 2 service contact CTA. No phone number, pricing, delivery timeline or availability promise is asserted.
+- **Public contact email:** `shalimoosavi@gmail.com` is the direct email contact. Public profile channels are GitHub and LinkedIn only. No phone number, pricing, delivery timeline or availability promise is asserted.
 - **Client or customer names:** None are stated as client references on the current portfolio. Supply names and permission to publish before adding any.
 - **Documented outcomes:** Supply verifiable project outcomes, measurements, deployment status or delivery examples with evidence and permission to publish. No outcomes will be inferred from project existence or roadmap text.
