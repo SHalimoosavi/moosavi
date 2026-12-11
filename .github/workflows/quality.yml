@@ -25,6 +25,99 @@ jobs:
           python3 scripts/build_sitemap.py
           cat sitemap.xml
           git diff --exit-code -- sitemap.xml
+      - name: Validate publication claims, contact, project links and offer catalog
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from html import unescape
+          import json, re, subprocess
+          root = Path(".").resolve()
+          base = "https://shalimoosavi.github.io/moosavi/"
+          tracked = subprocess.check_output(["git","ls-files","-z"]).decode("utf-8").split("\\0")
+          text_files = {}
+          for name in tracked:
+              if not name:
+                  continue
+              path = root / name
+              if not path.is_file():
+                  continue
+              try:
+                  text_files[path] = path.read_text(encoding="utf-8")
+              except UnicodeDecodeError:
+                  continue
+          forbidden_a = "LinkedIn " + "only"
+          forbidden_b = "GitHub and LinkedIn " + "only"
+          matches = [(p.relative_to(root).as_posix(), term) for p, content in text_files.items() for term in (forbidden_a, forbidden_b) if term in content]
+          assert not matches, "Forbidden contact wording remains: " + repr(matches)
+          allowed_email = "shalimoosavi@gmail.com"
+          email_re = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.I)
+          for p, content in text_files.items():
+              for address in email_re.findall(content):
+                  assert address.lower() == allowed_email, f"{p.relative_to(root)}: unapproved email {address}"
+              assert not re.search(r"mailto:[^\s\"'<>?]+\?[^\s\"'<>]*", content, re.I), f"{p.relative_to(root)}: mailto query string found"
+          jsonld = {}
+          for p in root.rglob("*.html"):
+              content = p.read_text(encoding="utf-8")
+              blocks = re.findall(r'<script\b[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', content, re.I|re.S)
+              parsed = []
+              for block in blocks:
+                  node = json.loads(block); parsed.append(node)
+                  def walk(value):
+                      if isinstance(value, dict):
+                          for key, child in value.items():
+                              assert key not in {"aggregateRating","review","Review","price","priceCurrency"}, f"{p.relative_to(root)}: prohibited JSON-LD key {key}"
+                              walk(child)
+                      elif isinstance(value, list):
+                          for child in value: walk(child)
+                  walk(node)
+              jsonld[p.relative_to(root).as_posix()] = parsed
+          body_forbidden = re.compile(r"\b(?:best|top-rated|#1|guaranteed|leading)\b", re.I)
+          for p in list((root/"services").glob("*.html")) + list((root/"work").glob("*.html")) + list((root/"projects").glob("*.html")):
+              html = p.read_text(encoding="utf-8")
+              main = re.search(r"<main\b[\s\S]*?</main>", html, re.I)
+              body = main.group(0) if main else html
+              body = re.sub(r"<script\b[\s\S]*?</script>|<style\b[\s\S]*?</style>", " ", body, flags=re.I|re.S)
+              body = unescape(re.sub(r"<[^>]+>", " ", body))
+              assert not body_forbidden.search(body), f"{p.relative_to(root)}: prohibited superlative wording"
+          service_slugs = ["full-stack-developer-hyderabad.html","blockchain-developer-hyderabad.html","website-development-hyderabad.html","ai-engineer-hyderabad.html","agentic-ai-developer-hyderabad.html","product-engineer-hyderabad.html","mvp-development-hyderabad.html","software-engineer-hyderabad.html"]
+          for slug in service_slugs:
+              p = root/"services"/slug; html = p.read_text(encoding="utf-8")
+              visible = re.sub(r"<script\b[\s\S]*?</script>|<style\b[\s\S]*?</style>", " ", html, flags=re.I|re.S)
+              visible = unescape(re.sub(r"<[^>]+>", " ", visible))
+              count = len(re.findall(r"\b[\w’'-]+\b", visible))
+              assert count >= 600, f"{p}: only {count} visible words"
+              first = re.search(r'<p\b[^>]*class=["\'][^"\']*lede[^"\']*["\'][^>]*>(.*?)</p>', html, re.I|re.S)
+              assert first, f"{p}: missing answer-first paragraph"
+              first_text = unescape(re.sub(r"<[^>]+>", " ", first.group(1)))
+              answer_words = len(re.findall(r"\b[\w’'-]+\b", first_text))
+              assert 40 <= answer_words <= 60, f"{p}: answer-first paragraph has {answer_words} words"
+              faq = next((n for block in jsonld[p.relative_to(root).as_posix()] for n in ([block] if block.get("@type")=="FAQPage" else [])), None)
+              assert faq and len(faq.get("mainEntity",[]))==5, f"{p}: FAQPage must contain five questions"
+              visible_faq = re.findall(r"<details\b[^>]*>\s*<summary>(.*?)</summary>\s*<p>(.*?)</p>", html, re.I|re.S)
+              visible_faq = [(unescape(re.sub(r"<[^>]+>", "", q)).strip(), unescape(re.sub(r"<[^>]+>", "", a)).strip()) for q,a in visible_faq]
+              schema_faq = [(x.get("name"),x.get("acceptedAnswer",{}).get("text")) for x in faq["mainEntity"]]
+              assert visible_faq == schema_faq, f"{p}: visible FAQ text differs from FAQPage JSON-LD"
+          home_nodes = [n for block in jsonld["index.html"] if isinstance(block,dict) for n in block.get("@graph",[])]
+          person = next(n for n in home_nodes if n.get("@type")=="Person" and n.get("@id")==base+"#person")
+          org = next(n for n in home_nodes if n.get("@type")=="Organization" and n.get("@id")==base+"#org")
+          expected = {base+"services/"+s+"#service" for s in service_slugs}
+          for owner in (person,org):
+              refs = {x.get("itemOffered",{}).get("@id") for x in owner.get("hasOfferCatalog",{}).get("itemListElement",[])}
+              assert refs == expected, "Homepage hasOfferCatalog must reference all eight Service nodes"
+          for slug in service_slugs:
+              assert base+"services/"+slug+"#service" in {n.get("@id") for n in jsonld["services/"+slug] if n.get("@type")=="Service"}, f"{slug}: Service @id missing"
+          work = (root/"work/index.html").read_text(encoding="utf-8")
+          projects = sorted((root/"projects").glob("*.html"))
+          assert len(projects)==16, "Expected exactly 16 project pages"
+          for p in projects:
+              assert f"../projects/{p.name}" in work, f"Work index missing {p.name}"
+              html = p.read_text(encoding="utf-8")
+              assert "Related services" in html and "../work/" in html, f"{p.name}: Related services block or work index link missing"
+          changed = subprocess.check_output(["git","diff","--name-only","origin/main...HEAD"], text=True).splitlines()
+          assert not any(x.startswith("assets/img/") for x in changed), "Image assets changed"
+          print(f"Publication checks passed: {len(text_files)} text files scanned, 8 Service IDs resolved, 16 project pages linked, no protected image changes.")
+          PY
       - name: Validate every HTML page, metadata and assets
         shell: bash
         run: |
@@ -166,6 +259,10 @@ jobs:
               "services/blockchain-developer-hyderabad.html": "blockchain-protocol",
               "services/website-development-hyderabad.html": "website-content-system",
               "services/ai-engineer-hyderabad.html": "ai-engineering-systems",
+              "services/agentic-ai-developer-hyderabad.html": "agentic-ai-architecture",
+              "services/product-engineer-hyderabad.html": "product-engineering-slices",
+              "services/mvp-development-hyderabad.html": "mvp-scoped-start",
+              "services/software-engineer-hyderabad.html": "software-engineering-engagement",
           }
           for rel, layout in service_paths.items():
               page = root / rel
