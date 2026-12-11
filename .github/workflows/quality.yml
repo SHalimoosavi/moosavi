@@ -19,10 +19,13 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Generate service pages and site navigation
+        run: python3 scripts/build_services.py
       - name: Generate sitemap from full Git history and verify committed output
         shell: bash
         run: |
-          python3 scripts/build_sitemap.py
+          lastmod="$(git log -1 --format=%cs -- scripts/build_services.py)"
+          python3 scripts/build_sitemap.py --uncommitted-lastmod "$lastmod"
           cat sitemap.xml
           git diff --exit-code -- sitemap.xml
       - name: Validate every HTML page, metadata and assets
