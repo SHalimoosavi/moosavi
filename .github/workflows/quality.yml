@@ -25,7 +25,7 @@ jobs:
           python3 scripts/build_sitemap.py
           cat sitemap.xml
           git diff --exit-code -- sitemap.xml
-      - name: Validate every HTML page and site assets
+      - name: Validate every HTML page, metadata and assets
         shell: bash
         run: |
           python3 - <<'PY'
@@ -44,20 +44,23 @@ jobs:
 
           def local_target(page, raw):
               parsed = urlparse(raw)
-              if parsed.scheme or parsed.netloc or raw.startswith(("#", "mailto:", "tel:", "javascript:")):
+              if raw.startswith(("#", "mailto:", "tel:", "javascript:")):
                   return None
-              path = parsed.path
-              if not path:
-                  return None
-              if path.startswith(base):
-                  path = path[len(base):]
+              if parsed.scheme or parsed.netloc:
+                  if parsed.netloc != "shalimoosavi.github.io" or not parsed.path.startswith("/moosavi/"):
+                      return None
+                  path = parsed.path.removeprefix("/moosavi/")
                   target = root / path
-              elif path.startswith("/moosavi/"):
-                  target = root / path.removeprefix("/moosavi/")
-              elif path.startswith("/"):
-                  return None
               else:
-                  target = page.parent / path
+                  path = parsed.path
+                  if not path:
+                      return None
+                  if path.startswith("/moosavi/"):
+                      target = root / path.removeprefix("/moosavi/")
+                  elif path.startswith("/"):
+                      return None
+                  else:
+                      target = page.parent / path
               target = target.resolve()
               if target.is_dir():
                   target = target / "index.html"
@@ -73,11 +76,11 @@ jobs:
               assert title and title.group(1).strip(), f"{name}: missing title"
               assert description and description.group(1).strip(), f"{name}: missing meta description"
               assert canonical, f"{name}: missing canonical"
-              title_key = title.group(1).strip().casefold()
-              desc_key = description.group(1).strip().casefold()
+              title_key, desc_key = title.group(1).strip().casefold(), description.group(1).strip().casefold()
               assert title_key not in titles, f"Duplicate title: {name} and {titles.get(title_key)}"
               assert desc_key not in descriptions, f"Duplicate description: {name} and {descriptions.get(desc_key)}"
               titles[title_key], descriptions[desc_key] = name, name
+              assert len(re.findall(r"<h1\b", html, re.I)) == 1, f"{name}: expected exactly one H1"
 
               for block in re.findall(r'<script\b[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', html, re.I | re.S):
                   try:
@@ -89,8 +92,75 @@ jobs:
                   target = local_target(page, value)
                   if target is not None:
                       assert target.exists(), f"{name}: broken internal {attr}={value}"
+              for tag in re.findall(r"<img\b[^>]*>", html, re.I | re.S):
+                  alt = re.search(r'\balt=["\']([^"\']*)["\']', tag, re.I)
+                  assert alt and alt.group(1).strip(), f"{name}: image missing meaningful alt text"
+              for tag in re.findall(r"<a\b[^>]*>", html, re.I | re.S):
+                  if 'target="_blank"' in tag:
+                      rel = re.search(r'\brel=["\']([^"\']*)["\']', tag, re.I)
+                      assert rel and "noopener" in rel.group(1), f"{name}: target=_blank missing rel=noopener"
 
-          # The 404 page is intentionally noindex and must not be in the sitemap.
+              prefix = "../" if page.parent != root else ""
+              assert f'<link rel="icon" href="{prefix}assets/img/brand/favicon.ico"' in html, f"{name}: missing brand ICO"
+              assert f'<link rel="icon" href="{prefix}assets/img/brand/favicon-32.png"' in html, f"{name}: missing 32px favicon"
+              assert f'<link rel="apple-touch-icon" href="{prefix}assets/img/brand/apple-touch-icon.png">' in html, f"{name}: missing Apple touch icon"
+              assert f'<link rel="manifest" href="{prefix}site.webmanifest">' in html, f"{name}: missing web manifest"
+
+          # Retain the original homepage/About metadata, schema and asset checks.
+          for name in ["index.html", "about.html"]:
+              html = (root / name).read_text(encoding="utf-8")
+              assert 'property="og:locale" content="en_IN"' in html, f"{name}: missing India locale metadata"
+              assert 'name="twitter:creator" content="@SHAliMoosavi"' in html, f"{name}: missing creator metadata"
+              expected_canonical = base if name == "index.html" else base + "about.html"
+              assert f'<link rel="canonical" href="{expected_canonical}">' in html
+              assert f'<meta property="og:image" content="{base}assets/img/og/home.png">' in html
+              assert f'<meta name="twitter:image" content="{base}assets/img/og/home.png">' in html
+              assert "home.jpg" not in html, f"{name}: fallback JPG must not be used in social metadata"
+              assert 'rel="manifest" href="site.webmanifest"' in html
+              assert 'assets/img/brand/favicon-32.png' in html
+              graphs = [json.loads(x) for x in re.findall(r'<script type=["\']application/ld\+json["\']>(.*?)</script>', html, re.S)]
+              nodes = [node for graph in graphs for node in graph.get("@graph", [])]
+              assert any(node.get("@type") == "Person" and node.get("@id") == base + "#person" for node in nodes), f"{name}: canonical Person entity missing"
+              assert any(node.get("@type") == "Organization" and node.get("@id") == base + "#org" for node in nodes), f"{name}: canonical Organization entity missing"
+              if name == "index.html":
+                  assert any(node.get("@type") == "FAQPage" for node in nodes), "Homepage FAQPage schema missing"
+                  assert any(node.get("@type") == "ProfilePage" for node in nodes), "Homepage ProfilePage schema missing"
+              else:
+                  assert any(node.get("@type") == "AboutPage" for node in nodes), "AboutPage schema missing"
+
+          png = root / "assets/img/og/home.png"
+          jpg = root / "assets/img/og/home.jpg"
+          assert png.is_file() and png.stat().st_size > 400_000, "OG PNG missing or not larger than 400 KB"
+          assert jpg.is_file(), "OG JPG fallback missing"
+          data = png.read_bytes()
+          assert data[:8] == b"\x89PNG\r\n\x1a\n", "OG PNG signature invalid"
+          width, height = struct.unpack(">II", data[16:24])
+          assert (width, height) == (1200, 630), f"OG PNG dimensions are {width}x{height}, expected 1200x630"
+
+          manifest = json.loads((root / "site.webmanifest").read_text(encoding="utf-8"))
+          assert manifest["name"] == "Syed Ali Hasan Moosavi — Moosavi Lab"
+          assert manifest["short_name"] == "Moosavi Lab"
+          assert manifest["theme_color"] == "#060807" and manifest["background_color"] == "#060807"
+          assert manifest["display"] == "browser"
+          assert manifest["icons"] == [
+              {"src": "assets/img/brand/icon-192.png", "sizes": "192x192", "type": "image/png"},
+              {"src": "assets/img/brand/icon-512.png", "sizes": "512x512", "type": "image/png"},
+          ]
+          for icon in manifest["icons"]:
+              assert (root / icon["src"]).is_file(), f"Missing manifest icon: {icon['src']}"
+
+          for asset in [
+              "assets/img/founder/syed-ali-hasan-moosavi-founder.webp",
+              "assets/img/founder/syed-ali-hasan-moosavi-founder.jpg",
+              "assets/img/founder/syed-ali-hasan-moosavi-founder-400.webp",
+              "assets/img/founder/syed-ali-hasan-moosavi-founder-400.jpg",
+              "assets/img/brand/sayanjali-nexus-logo-600-white.png",
+              "assets/img/brand/favicon.ico",
+              "assets/img/brand/favicon-32.png",
+              "assets/img/brand/apple-touch-icon.png",
+          ]:
+              assert (root / asset).is_file(), f"Missing referenced asset: {asset}"
+
           sitemap_root = ET.parse(root / "sitemap.xml").getroot()
           ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9", "image": "http://www.google.com/schemas/sitemap-image/1.1"}
           sitemap_urls = {node.text for node in sitemap_root.findall(".//sm:loc", ns) if node.text}
@@ -109,8 +179,8 @@ jobs:
               assert not node.findall(".//image:title", ns), "Deprecated image:title found"
               assert not node.findall(".//image:caption", ns), "Deprecated image:caption found"
           image_locs = [node.text for node in sitemap_root.findall(".//image:loc", ns)]
-          assert base + "assets/img/og/home.png" in image_locs, "Primary OG image missing from image sitemap"
-          assert base + "assets/img/og/home.jpg" in image_locs, "JPG fallback missing from image sitemap"
+          assert base + "assets/img/og/home.png" in image_locs
+          assert base + "assets/img/og/home.jpg" in image_locs
           home_node = next(n for n in sitemap_root.findall(".//sm:url", ns) if n.find("sm:loc", ns).text == base)
           home_images = [n.text for n in home_node.findall(".//image:loc", ns)]
           assert home_images.count(base + "assets/img/og/home.jpg") == 1, "home.jpg must be a single homepage fallback"
@@ -122,6 +192,9 @@ jobs:
           robots = (root / "robots.txt").read_text(encoding="utf-8")
           assert "Sitemap: " + base + "sitemap.xml" in robots
           for bot in ["Googlebot", "Bingbot", "GPTBot", "ClaudeBot", "PerplexityBot", "Google-Extended"]:
-              assert f"User-agent: {bot}" in robots and "Allow: /" in robots.split(f"User-agent: {bot}", 1)[1].split("User-agent:", 1)[0]
-          print(f"Quality checks passed: {len(html_pages)} HTML pages, {len(sitemap_urls)} sitemap URLs, {len(image_locs)} image sitemap entries.")
+              assert f"User-agent: {bot}" in robots
+              group = robots.split(f"User-agent: {bot}", 1)[1].split("User-agent:", 1)[0]
+              assert "Allow: /" in group, f"{bot}: explicit Allow rule missing"
+          assert "User-agent: *" in robots and "Allow: /" in robots.split("User-agent: *", 1)[1].split("Sitemap:", 1)[0]
+          print(f"Quality checks passed: {len(html_pages)} HTML pages, {len(sitemap_urls)} sitemap URLs, {len(image_locs)} image sitemap entries, OG PNG {len(data):,} bytes ({width}x{height}).")
           PY
